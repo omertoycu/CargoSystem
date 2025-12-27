@@ -58,7 +58,7 @@ def optimize_routes(
                 longitude=float(station.longitude)
             ))
     
-    # Get available vehicles
+
     vehicles = db.query(Vehicle).filter(Vehicle.is_available == True).all()
     
     if not vehicles:
@@ -79,14 +79,42 @@ def optimize_routes(
         for v in vehicles
     ]
     
-    # Run optimization
+
+    from app.models import SystemParameter
+    
+    fuel_cost = 1.0
+    rental_capacity = 500
+    rental_cost = 200.0
+    
+    fuel_param = db.query(SystemParameter).filter(SystemParameter.key == "fuel_cost_per_km").first()
+    if fuel_param:
+        fuel_cost = float(fuel_param.value)
+    
+    capacity_param = db.query(SystemParameter).filter(SystemParameter.key == "rental_vehicle_capacity").first()
+    if capacity_param:
+        rental_capacity = int(capacity_param.value)
+    
+    cost_param = db.query(SystemParameter).filter(SystemParameter.key == "rental_vehicle_cost").first()
+    if cost_param:
+        rental_cost = float(cost_param.value)
+    
+
     if request.optimization_type == "unlimited":
-        result = optimize_unlimited_vehicles(cargo_data_list, vehicle_data_list)
+        result = optimize_unlimited_vehicles(
+            cargo_data_list, vehicle_data_list, db,
+            fuel_cost_per_km=fuel_cost,
+            rental_vehicle_capacity=rental_capacity,
+            rental_vehicle_cost=rental_cost
+        )
     else:  # limited
         objective = request.max_cargo_objective or "weight"
-        result = optimize_limited_vehicles(cargo_data_list, vehicle_data_list, objective=objective)
+        result = optimize_limited_vehicles(
+            cargo_data_list, vehicle_data_list, db,
+            fuel_cost_per_km=fuel_cost,
+            objective=objective
+        )
     
-    # Create route plan in database
+
     route_plan = RoutePlan(
         name=f"{request.optimization_type.capitalize()} Optimization - {datetime.now().strftime('%Y-%m-%d %H:%M')}",
         optimization_type=request.optimization_type,
@@ -104,29 +132,39 @@ def optimize_routes(
     db.commit()
     db.refresh(route_plan)
     
-    # Create vehicle routes and cargo assignments
+
     vehicle_routes_response = []
     
     for route in result.routes:
         # Handle rental vehicles (negative IDs)
         if route.vehicle_id < 0:
-            # Create a temporary rental vehicle
-            rental_vehicle = Vehicle(
-                name=f"Kiralık Araç {abs(route.vehicle_id)}",
-                capacity_kg=500,
-                fuel_consumption_per_km=0.5,
-                rental_cost=200,
-                is_owned=False,
-                is_available=True
-            )
-            db.add(rental_vehicle)
-            db.commit()
-            db.refresh(rental_vehicle)
-            vehicle_id = rental_vehicle.id
+            # Check if rental vehicle already exists to avoid cluttering DB
+            rental_name = f"Kiralık Araç {abs(route.vehicle_id)}"
+            existing_rental = db.query(Vehicle).filter(
+                Vehicle.name == rental_name, 
+                Vehicle.is_owned == False
+            ).first()
+            
+            if existing_rental:
+                vehicle_id = existing_rental.id
+            else:
+                # Create a temporary rental vehicle
+                rental_vehicle = Vehicle(
+                    name=rental_name,
+                    capacity_kg=500,
+                    fuel_consumption_per_km=0.5,
+                    rental_cost=200,
+                    is_owned=False,
+                    is_available=True
+                )
+                db.add(rental_vehicle)
+                db.commit()
+                db.refresh(rental_vehicle)
+                vehicle_id = rental_vehicle.id
         else:
             vehicle_id = route.vehicle_id
         
-        # Create vehicle route
+
         vehicle_route = VehicleRoute(
             route_plan_id=route_plan.id,
             vehicle_id=vehicle_id,
@@ -176,7 +214,7 @@ def optimize_routes(
             total_cost=route.total_cost
         ))
     
-    # Mark rejected cargo
+
     for cargo_id in result.rejected_cargo_ids:
         cargo = db.query(CargoOrder).filter(CargoOrder.id == cargo_id).first()
         if cargo:
@@ -184,7 +222,7 @@ def optimize_routes(
     
     db.commit()
     
-    # Return detailed response
+
     return RoutePlanDetailResponse(
         id=route_plan.id,
         name=route_plan.name,

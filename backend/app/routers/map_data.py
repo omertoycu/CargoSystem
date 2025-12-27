@@ -119,15 +119,15 @@ def calculate_point_distance(
         "duration_min": route_data['duration_min']
     }
 
-@router.get("/routes/{plan_id}", response_model=List[RouteMapData])
+@router.get("/routes/{plan_id}")
 def get_route_map_data(
     plan_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user)
 ):
     """
-    Get route data for map visualization (Admin only).
-    Returns all vehicle routes with coordinates for drawing.
+    Get route data for map visualization with detailed cargo information (Admin only).
+    Returns all vehicle routes with OSRM geometry and cargo details.
     """
     plan = db.query(RoutePlan).filter(RoutePlan.id == plan_id).first()
     
@@ -153,34 +153,85 @@ def get_route_map_data(
         # Get stations for this route
         station_ids = vr.route_order if vr.route_order else []
         stations = []
-        coordinates = []
         
         for station_id in station_ids:
             station = db.query(Station).filter(Station.id == station_id).first()
             if station:
-                stations.append(StationMapData(
-                    id=station.id,
-                    name=station.name,
-                    latitude=float(station.latitude),
-                    longitude=float(station.longitude),
-                    is_active=station.is_active
-                ))
-                coordinates.append({
-                    "lat": float(station.latitude),
-                    "lng": float(station.longitude)
+                stations.append({
+                    "id": station.id,
+                    "name": station.name,
+                    "latitude": float(station.latitude),
+                    "longitude": float(station.longitude)
+                })
+        
+        # Get cargo assignments for this route
+        from app.models import CargoAssignment, CargoOrder
+        assignments = db.query(CargoAssignment).filter(
+            CargoAssignment.vehicle_route_id == vr.id
+        ).all()
+        
+        cargo_details = []
+        for assignment in assignments:
+            cargo = db.query(CargoOrder).filter(CargoOrder.id == assignment.cargo_order_id).first()
+            if cargo:
+                station = db.query(Station).filter(Station.id == cargo.station_id).first()
+                cargo_details.append({
+                    "cargo_id": cargo.id,
+                    "station_name": station.name if station else "Unknown",
+                    "weight_kg": float(cargo.weight_kg),
+                    "cargo_count": cargo.cargo_count
                 })
         
         # Get vehicle name
         from app.models import Vehicle
         vehicle = db.query(Vehicle).filter(Vehicle.id == vr.vehicle_id).first()
-        vehicle_name = vehicle.name if vehicle else f"Vehicle {vr.vehicle_id}"
+        vehicle_name = vehicle.name if vehicle else f"Araç {vr.vehicle_id}"
         
-        routes_data.append(RouteMapData(
-            vehicle_id=vr.vehicle_id,
-            vehicle_name=vehicle_name,
-            stations=stations,
-            coordinates=coordinates,
-            color=colors[idx % len(colors)]
-        ))
+        # Get OSRM geometry for visualization
+        # Route: First Station -> Other Stations -> Umuttepe (40.8246, 29.9209)
+        geometry = []
+        if len(stations) >= 1:
+            try:
+                coords = [(s["latitude"], s["longitude"]) for s in stations]
+                university_coords = (40.8246, 29.9209)  # Umuttepe Campus
+                
+                # Create route from first station through all stations to university
+                if len(coords) == 1:
+                    # Single station -> University
+                    route_data = osrm.get_route(
+                        start=coords[0],
+                        end=university_coords
+                    )
+                else:
+                    # Multiple stations -> University
+                    route_data = osrm.get_route(
+                        start=coords[0],
+                        end=university_coords,
+                        waypoints=coords[1:]
+                    )
+                geometry = route_data['geometry']
+            except Exception as e:
+                print(f"OSRM geometry error: {e}")
+                # Fallback to simple line
+                coords = [(s["latitude"], s["longitude"]) for s in stations]
+                university_coords = (40.8246, 29.9209)
+                geometry = [[s["longitude"], s["latitude"]] for s in stations]
+                geometry.append([university_coords[1], university_coords[0]])
+        
+        routes_data.append({
+            "vehicle_id": vr.vehicle_id,
+            "vehicle_name": vehicle_name,
+            "stations": stations,
+            "cargo_details": cargo_details,
+            "geometry": geometry,
+            "total_distance_km": float(vr.total_distance_km) if vr.total_distance_km else 0,
+            "total_weight_kg": float(vr.total_weight_kg) if vr.total_weight_kg else 0,
+            "total_cargo_count": vr.total_cargo_count or 0,
+            "fuel_cost": float(vr.fuel_cost) if vr.fuel_cost else 0,
+            "rental_cost": float(vr.rental_cost) if vr.rental_cost else 0,
+            "total_cost": float(vr.total_cost) if vr.total_cost else 0,
+            "color": colors[idx % len(colors)]
+        })
     
     return routes_data
+

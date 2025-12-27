@@ -177,8 +177,8 @@ class OSRMRouter:
 if __name__ == "__main__":
     router = OSRMRouter()
     
-    # Kocaeli Üniversitesi -> Gebze
-    kocaeli_uni = (40.7654, 29.9404)
+    # Kocaeli Üniversitesi Umuttepe Kampüsü -> Gebze
+    umuttepe = (40.8246, 29.9209)
     gebze = (40.8000, 29.4333)
     
     route = router.get_route(kocaeli_uni, gebze)

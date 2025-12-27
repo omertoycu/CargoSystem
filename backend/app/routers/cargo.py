@@ -207,7 +207,11 @@ def get_my_cargo_route(
     """
     Get route information for current user's cargo.
     Returns vehicle and route details if cargo has been assigned.
+    Includes OSRM geometry for map visualization.
     """
+    from app.osrm_router import OSRMRouter
+    osrm = OSRMRouter()
+    
     # Get user's cargo orders
     cargo_orders = db.query(CargoOrder).filter(
         CargoOrder.user_id == current_user.id,
@@ -237,17 +241,40 @@ def get_my_cargo_route(
                     Vehicle.id == vehicle_route.vehicle_id
                 ).first()
                 
+                # Get OSRM geometry for this specific cargo's route
+                # Route: Cargo's station -> Umuttepe (University)
+                route_geometry = []
+                try:
+                    cargo_station = cargo.station
+                    university_coords = (40.8246, 29.9209)  # Umuttepe (Kocaeli University)
+                    
+                    route_data = osrm.get_route(
+                        start=(float(cargo_station.latitude), float(cargo_station.longitude)),
+                        end=university_coords
+                    )
+                    route_geometry = route_data['geometry']
+                except Exception as e:
+                    print(f"OSRM error for user route: {e}")
+                    # Fallback to simple line
+                    route_geometry = [
+                        [float(cargo.station.longitude), float(cargo.station.latitude)],
+                        [29.9209, 40.8246]
+                    ]
+                
                 result.append({
                     "cargo_id": cargo.id,
                     "station_name": cargo.station.name,
+                    "station_latitude": float(cargo.station.latitude),
+                    "station_longitude": float(cargo.station.longitude),
                     "weight_kg": float(cargo.weight_kg),
                     "vehicle_name": vehicle.name if vehicle else "Unknown",
                     "vehicle_id": vehicle.id if vehicle else None,
-                    "route_coordinates": vehicle_route.route_coordinates,
-                    "total_distance_km": float(vehicle_route.total_distance_km) if vehicle_route.total_distance_km else 0
+                    "route_coordinates": route_geometry,
+                    "total_distance_km": route_data.get('distance_km', float(vehicle_route.total_distance_km) if vehicle_route.total_distance_km else 0)
                 })
     
     return {
         "message": f"Found {len(result)} assigned cargo orders",
         "cargo_orders": result
     }
+

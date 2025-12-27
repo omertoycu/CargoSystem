@@ -163,3 +163,14 @@ class Distance(Base):
     # Relationships
     from_station = relationship("Station", foreign_keys=[from_station_id], back_populates="distances_from")
     to_station = relationship("Station", foreign_keys=[to_station_id], back_populates="distances_to")
+
+
+class SystemParameter(Base):
+    """System configuration parameters for optimization."""
+    __tablename__ = "system_parameters"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    key = Column(String(100), unique=True, nullable=False, index=True)
+    value = Column(String(255), nullable=False)
+    description = Column(String(500))
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

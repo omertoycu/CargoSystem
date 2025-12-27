@@ -40,7 +40,7 @@ const RouteMap = ({ planId }) => {
     const [stations, setStations] = useState([]);
     const [routes, setRoutes] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [center] = useState([40.7654, 29.9404]); // Kocaeli University coordinates
+    const [center] = useState([40.8246, 29.9209]); // Umuttepe Campus coordinates
 
     useEffect(() => {
         loadMapData();
@@ -65,10 +65,7 @@ const RouteMap = ({ planId }) => {
     // Calculate bounds for all markers
     const bounds = stations.length > 0
         ? stations.map(s => [parseFloat(s.latitude), parseFloat(s.longitude)])
-        : [[40.7654, 29.9404]];
-
-    // Route colors
-    const routeColors = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
+        : [[40.8246, 29.9209]];
 
     if (loading) {
         return (
@@ -83,7 +80,7 @@ const RouteMap = ({ planId }) => {
             <MapContainer
                 center={center}
                 zoom={10}
-                style={{ height: '100%', width: '100%' }}
+                style={{ height: '600px', width: '100%', borderRadius: '0.5rem' }}
             >
                 <TileLayer
                     attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -95,9 +92,11 @@ const RouteMap = ({ planId }) => {
                 {/* University marker */}
                 <Marker position={center} icon={universityIcon}>
                     <Popup>
-                        <strong>Kocaeli Üniversitesi</strong>
-                        <br />
-                        Merkez Kampüs
+                        <div style={{ minWidth: '200px' }}>
+                            <strong style={{ fontSize: '1.1rem' }}>🎓 Kocaeli Üniversitesi</strong>
+                            <br />
+                            <span style={{ fontSize: '0.875rem', color: '#666' }}>Merkez Kampüs - Tüm rotalar buradan başlar</span>
+                        </div>
                     </Popup>
                 </Marker>
 
@@ -109,47 +108,141 @@ const RouteMap = ({ planId }) => {
                         icon={stationIcon}
                     >
                         <Popup>
-                            <strong>{station.name}</strong>
-                            <br />
-                            Koordinatlar: {station.latitude}, {station.longitude}
+                            <div style={{ minWidth: '200px' }}>
+                                <strong style={{ fontSize: '1.1rem' }}>📍 {station.name}</strong>
+                                <br />
+                                <span style={{ fontSize: '0.875rem', color: '#666' }}>
+                                    Koordinatlar: {station.latitude}, {station.longitude}
+                                </span>
+                            </div>
                         </Popup>
                     </Marker>
                 ))}
 
-                {/* Route lines */}
+                {/* Route lines with OSRM geometry */}
                 {routes.map((route, index) => {
-                    const color = routeColors[index % routeColors.length];
-                    const positions = route.stations.map(s => [
-                        parseFloat(s.latitude),
-                        parseFloat(s.longitude)
-                    ]);
-
-                    // Add university as start and end point
-                    const fullRoute = [center, ...positions, center];
+                    // Use OSRM geometry if available, otherwise fallback to simple line
+                    const positions = route.geometry && route.geometry.length > 0
+                        ? route.geometry.map(([lon, lat]) => [lat, lon]) // OSRM returns [lon, lat], Leaflet needs [lat, lon]
+                        : route.stations.map(s => [parseFloat(s.latitude), parseFloat(s.longitude)]);
 
                     return (
                         <Polyline
                             key={route.vehicle_id}
-                            positions={fullRoute}
-                            color={color}
-                            weight={4}
-                            opacity={0.7}
+                            positions={positions}
+                            color={route.color}
+                            weight={5}
+                            opacity={0.8}
                         >
                             <Popup>
-                                <strong>Araç: {route.vehicle_name}</strong>
-                                <br />
-                                Mesafe: {route.total_distance_km} km
-                                <br />
-                                Ağırlık: {route.total_weight_kg} kg
-                                <br />
-                                Kargo: {route.total_cargo_count} adet
-                                <br />
-                                Maliyet: {route.total_cost} TL
+                                <div style={{ minWidth: '300px', maxWidth: '400px' }}>
+                                    <strong style={{ fontSize: '1.2rem', color: route.color }}>
+                                        🚚 {route.vehicle_name}
+                                    </strong>
+                                    <hr style={{ margin: '0.5rem 0', border: `1px solid ${route.color}` }} />
+
+                                    <div style={{ marginBottom: '0.75rem' }}>
+                                        <div style={{ fontSize: '0.875rem', marginBottom: '0.25rem' }}>
+                                            <strong>📏 Mesafe:</strong> {route.total_distance_km.toFixed(2)} km (Gerçek yol)
+                                        </div>
+                                        <div style={{ fontSize: '0.875rem', marginBottom: '0.25rem' }}>
+                                            <strong>⚖️ Toplam Ağırlık:</strong> {route.total_weight_kg.toFixed(2)} kg
+                                        </div>
+                                        <div style={{ fontSize: '0.875rem', marginBottom: '0.25rem' }}>
+                                            <strong>📦 Kargo Sayısı:</strong> {route.total_cargo_count} adet
+                                        </div>
+                                        <div style={{ fontSize: '0.875rem', marginBottom: '0.25rem' }}>
+                                            <strong>💰 Toplam Maliyet:</strong> {route.total_cost.toFixed(2)} TL
+                                        </div>
+                                        <div style={{ fontSize: '0.75rem', color: '#666' }}>
+                                            (Yakıt: {route.fuel_cost.toFixed(2)} TL + Kiralama: {route.rental_cost.toFixed(2)} TL)
+                                        </div>
+                                    </div>
+
+                                    <div style={{ marginBottom: '0.75rem' }}>
+                                        <strong style={{ fontSize: '0.9rem' }}>🗺️ Güzergah:</strong>
+                                        <div style={{ fontSize: '0.875rem', marginTop: '0.25rem', paddingLeft: '1rem' }}>
+                                            {route.stations.map((station, idx) => (
+                                                <div key={station.id} style={{ marginBottom: '0.125rem' }}>
+                                                    {idx + 1}. {station.name}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {route.cargo_details && route.cargo_details.length > 0 && (
+                                        <div>
+                                            <strong style={{ fontSize: '0.9rem' }}>📦 Kargo Detayları:</strong>
+                                            <div style={{
+                                                maxHeight: '150px',
+                                                overflowY: 'auto',
+                                                marginTop: '0.25rem',
+                                                background: '#f9fafb',
+                                                padding: '0.5rem',
+                                                borderRadius: '0.25rem'
+                                            }}>
+                                                {route.cargo_details.map((cargo, idx) => (
+                                                    <div key={cargo.cargo_id} style={{
+                                                        fontSize: '0.75rem',
+                                                        marginBottom: '0.25rem',
+                                                        paddingBottom: '0.25rem',
+                                                        borderBottom: idx < route.cargo_details.length - 1 ? '1px solid #e5e7eb' : 'none'
+                                                    }}>
+                                                        <strong>Kargo #{cargo.cargo_id}</strong> - {cargo.station_name}
+                                                        <br />
+                                                        {cargo.weight_kg} kg, {cargo.cargo_count} adet
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
                             </Popup>
                         </Polyline>
                     );
                 })}
             </MapContainer>
+
+            {/* Legend */}
+            {routes.length > 0 && (
+                <div style={{
+                    marginTop: '1rem',
+                    padding: '1rem',
+                    background: 'white',
+                    borderRadius: '0.5rem',
+                    border: '1px solid var(--border-color)'
+                }}>
+                    <strong style={{ marginBottom: '0.5rem', display: 'block' }}>🚚 Araç Rotaları:</strong>
+                    <div className="grid grid-3" style={{ gap: '0.5rem' }}>
+                        {routes.map(route => (
+                            <div key={route.vehicle_id} style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                padding: '0.5rem',
+                                background: '#f9fafb',
+                                borderRadius: '0.25rem'
+                            }}>
+                                <div style={{
+                                    width: '20px',
+                                    height: '20px',
+                                    background: route.color,
+                                    borderRadius: '50%',
+                                    border: '2px solid white',
+                                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                                }}></div>
+                                <div style={{ fontSize: '0.875rem' }}>
+                                    <strong>{route.vehicle_name}</strong>
+                                    <br />
+                                    <span style={{ fontSize: '0.75rem', color: '#666' }}>
+                                        {route.total_distance_km.toFixed(1)} km, {route.total_cargo_count} kargo
+                                    </span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

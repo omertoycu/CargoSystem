@@ -83,4 +83,11 @@ export const mapAPI = {
         }),
 };
 
+// Admin API
+export const adminAPI = {
+    resetCargo: () => api.delete('/api/admin/cargo/reset'),
+    getParameters: () => api.get('/api/admin/parameters'),
+    updateParameters: (params) => api.put('/api/admin/parameters', params),
+};
+
 export default api;

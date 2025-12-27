@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 import os
 
-from app.routers import auth, stations, vehicles, cargo, routes, scenarios, map_data
+from app.routers import auth, stations, vehicles, cargo, routes, scenarios, map_data, admin
 
 # Load environment variables
 load_dotenv()
@@ -34,6 +34,7 @@ app.include_router(cargo.router, prefix="/api/cargo", tags=["Cargo Orders"])
 app.include_router(routes.router, prefix="/api/routes", tags=["Route Planning"])
 app.include_router(scenarios.router, prefix="/api/scenarios", tags=["Scenarios"])
 app.include_router(map_data.router, prefix="/api/map", tags=["Map Data"])
+app.include_router(admin.router, prefix="/api/admin", tags=["Admin Utilities"])
 
 @app.get("/")
 def read_root():

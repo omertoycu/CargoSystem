@@ -56,7 +56,7 @@ def create_station(
     """
     Create a new station (Admin only).
     """
-    # Check if station name already exists
+
     existing_station = db.query(Station).filter(Station.name == station_data.name).first()
     if existing_station:
         raise HTTPException(
@@ -68,6 +68,57 @@ def create_station(
     db.add(new_station)
     db.commit()
     db.refresh(new_station)
+    
+    # Automatically calculate distances for the new station
+    try:
+        from app.osrm_router import OSRMRouter
+        from app.models import Distance
+        
+        osrm = OSRMRouter()
+        active_stations = db.query(Station).filter(Station.is_active == True, Station.id != new_station.id).all()
+        
+        for other_station in active_stations:
+            # Calculate distance: New -> Other
+            try:
+                route_to = osrm.get_route(
+                    start=(float(new_station.latitude), float(new_station.longitude)),
+                    end=(float(other_station.latitude), float(other_station.longitude))
+                )
+                db.add(Distance(
+                    from_station_id=new_station.id,
+                    to_station_id=other_station.id,
+                    distance_km=route_to['distance_km']
+                ))
+            except Exception as e:
+                print(f"Error calculating distance {new_station.name} -> {other_station.name}: {e}")
+                
+            # Calculate distance: Other -> New
+            try:
+                route_from = osrm.get_route(
+                    start=(float(other_station.latitude), float(other_station.longitude)),
+                    end=(float(new_station.latitude), float(new_station.longitude))
+                )
+                db.add(Distance(
+                    from_station_id=other_station.id,
+                    to_station_id=new_station.id,
+                    distance_km=route_from['distance_km']
+                ))
+            except Exception as e:
+                print(f"Error calculating distance {other_station.name} -> {new_station.name}: {e}")
+        
+        # Self distance
+        db.add(Distance(
+            from_station_id=new_station.id,
+            to_station_id=new_station.id,
+            distance_km=0.0
+        ))
+        
+        db.commit()
+        print(f"Distances calculated for new station: {new_station.name}")
+        
+    except Exception as e:
+        print(f"Failed to setup distances for new station: {e}")
+        # Don't fail the request, just log error
     
     return new_station
 
@@ -89,10 +140,10 @@ def update_station(
             detail="Station not found"
         )
     
-    # Update fields
+
     update_data = station_data.dict(exclude_unset=True)
     
-    # Check if name is being changed and if it already exists
+
     if "name" in update_data and update_data["name"] != station.name:
         existing_station = db.query(Station).filter(Station.name == update_data["name"]).first()
         if existing_station:
