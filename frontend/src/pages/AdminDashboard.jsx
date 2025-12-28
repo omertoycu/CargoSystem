@@ -173,15 +173,25 @@ const AdminDashboard = () => {
         <div className="container" style={{ paddingTop: '2rem', paddingBottom: '2rem' }}>
             <div className="flex-between mb-3">
                 <h1>🎯 Admin Kontrol Paneli</h1>
-                <button
-                    onClick={handleResetCargo}
-                    className="btn"
-                    style={{ background: '#ef4444', color: 'white' }}
-                    title="Tüm kargoları sil ve sistemi sıfırla"
-                >
-                    <Trash2 size={18} />
-                    Tüm Kargoları Sil
-                </button>
+                <div className="flex gap-2">
+                    <button
+                        onClick={loadData}
+                        className="btn btn-outline"
+                        title="Verileri Yenile"
+                    >
+                        <RefreshCw size={18} />
+                        Yenile
+                    </button>
+                    <button
+                        onClick={handleResetCargo}
+                        className="btn"
+                        style={{ background: '#ef4444', color: 'white' }}
+                        title="Tüm kargoları sil ve sistemi sıfırla"
+                    >
+                        <Trash2 size={18} />
+                        Tüm Kargoları Sil
+                    </button>
+                </div>
             </div>
 
 
@@ -355,40 +365,43 @@ const AdminDashboard = () => {
                                 Optimizasyon yapmaya hazırsınız. Gerçek yol mesafeleri kullanılacak (OSRM).
                             </div>
 
-
-                            <div style={{
-                                background: 'linear-gradient(135deg, #1e3a5f, #2d5a87)',
-                                color: 'white',
-                                padding: '1.25rem',
-                                borderRadius: '0.75rem',
-                                marginBottom: '1.5rem',
-                                border: '1px solid rgba(255,255,255,0.2)'
-                            }}>
-                                <h4 style={{ marginBottom: '0.75rem', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                    🧠 Kullanılan Sezgisel Algoritma
-                                </h4>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', fontSize: '0.875rem' }}>
-                                    <div style={{ background: 'rgba(255,255,255,0.1)', padding: '0.75rem', borderRadius: '0.5rem' }}>
-                                        <strong style={{ color: '#60a5fa' }}>📍 Nearest Neighbor</strong>
-                                        <div style={{ opacity: 0.9, marginTop: '0.25rem' }}>En yakın komşu rota optimizasyonu</div>
-                                    </div>
-                                    <div style={{ background: 'rgba(255,255,255,0.1)', padding: '0.75rem', borderRadius: '0.5rem' }}>
-                                        <strong style={{ color: '#34d399' }}>📦 Greedy Allocation</strong>
-                                        <div style={{ opacity: 0.9, marginTop: '0.25rem' }}>Açgözlü kapasite ataması</div>
-                                    </div>
-                                    <div style={{ background: 'rgba(255,255,255,0.1)', padding: '0.75rem', borderRadius: '0.5rem' }}>
-                                        <strong style={{ color: '#fbbf24' }}>🛣️ OSRM Routing</strong>
-                                        <div style={{ opacity: 0.9, marginTop: '0.25rem' }}>Gerçek yol mesafesi</div>
-                                    </div>
-                                </div>
-                                <div style={{ marginTop: '1rem', padding: '0.75rem', background: 'rgba(255,255,255,0.05)', borderRadius: '0.5rem', fontSize: '0.8rem' }}>
-                                    <span style={{ color: '#86efac' }}>✓</span> Brute-force yerine sezgisel yaklaşım kullanılır
-                                    <span style={{ margin: '0 0.75rem', opacity: 0.5 }}>|</span>
-                                    <span style={{ color: '#86efac' }}>✓</span> O(n²) karmaşıklık - hızlı sonuç
-                                    <span style={{ margin: '0 0.75rem', opacity: 0.5 }}>|</span>
-                                    <span style={{ color: '#86efac' }}>✓</span> Büyük veri setleriyle ölçeklenebilir
+                            <div className="card mb-3" style={{ border: '1px solid #e2e8f0' }}>
+                                <h3 style={{ fontSize: '1rem', marginBottom: '1rem' }}>📋 Bekleyen Kargo Listesi</h3>
+                                <div className="table-container" style={{ maxHeight: '200px', overflowY: 'auto' }}>
+                                    <table className="table">
+                                        <thead>
+                                            <tr>
+                                                <th>Gönderen</th>
+                                                <th>İstasyon</th>
+                                                <th>Ağırlık</th>
+                                                <th>Adet</th>
+                                                <th>Tarih</th>
+                                                <th>ID</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {pendingCargos.map(cargo => (
+                                                <tr key={cargo.id}>
+                                                    <td>
+                                                        <div className="flex gap-1" style={{ alignItems: 'center' }}>
+                                                            <Users size={14} />
+                                                            {cargo.user?.full_name || cargo.user?.username || 'Bilinmiyor'}
+                                                        </div>
+                                                    </td>
+                                                    <td>{cargo.station?.name}</td>
+                                                    <td>{cargo.weight_kg} kg</td>
+                                                    <td>{cargo.cargo_count}</td>
+                                                    <td>{new Date(cargo.created_at).toLocaleDateString('tr-TR')}</td>
+                                                    <td>#{cargo.id}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
                                 </div>
                             </div>
+
+
+
 
                             <div className="grid grid-2">
                                 <div className="card" style={{ background: 'var(--bg-color)', border: '2px solid #3b82f6' }}>
@@ -617,61 +630,7 @@ const AdminDashboard = () => {
                                     )}
 
 
-                                    <div className="card" style={{
-                                        background: 'linear-gradient(135deg, #0f172a, #1e293b)',
-                                        color: 'white',
-                                        marginTop: '1rem'
-                                    }}>
-                                        <h3 style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                            🎯 Optimizasyon Mantığı
-                                        </h3>
 
-                                        <div className="grid grid-2" style={{ gap: '1rem', marginBottom: '1rem' }}>
-                                            <div style={{ background: 'rgba(255,255,255,0.1)', padding: '1rem', borderRadius: '0.5rem' }}>
-                                                <div style={{ fontWeight: '600', color: '#60a5fa', marginBottom: '0.5rem' }}>
-                                                    📊 Kullanılan Algoritma
-                                                </div>
-                                                <ul style={{ paddingLeft: '1.25rem', fontSize: '0.875rem', lineHeight: '1.8' }}>
-                                                    <li><strong>Nearest Neighbor:</strong> En yakın komşu rota optimizasyonu</li>
-                                                    <li><strong>Greedy Allocation:</strong> Kapasite bazlı açgözlü atama</li>
-                                                    <li><strong>Geographic Clustering:</strong> Yakın ilçeleri gruplama</li>
-                                                </ul>
-                                            </div>
-
-                                            <div style={{ background: 'rgba(255,255,255,0.1)', padding: '1rem', borderRadius: '0.5rem' }}>
-                                                <div style={{ fontWeight: '600', color: '#34d399', marginBottom: '0.5rem' }}>
-                                                    💡 Neden Bu Yapılandırma?
-                                                </div>
-                                                <ul style={{ paddingLeft: '1.25rem', fontSize: '0.875rem', lineHeight: '1.8' }}>
-                                                    <li>Maliyet minimize edildi (yakıt + kiralama)</li>
-                                                    <li>İlçeler mesafeye göre araçlara atandı</li>
-                                                    <li>{selectedPlan.vehicles_used} araç en düşük toplam maliyeti sağladı</li>
-                                                </ul>
-                                            </div>
-                                        </div>
-
-                                        <div style={{ background: 'rgba(255,255,255,0.05)', padding: '1rem', borderRadius: '0.5rem' }}>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', fontSize: '0.875rem' }}>
-                                                <div>
-                                                    <span style={{ color: '#fbbf24' }}>⚡ Karmaşıklık:</span>
-                                                    <span style={{ marginLeft: '0.5rem' }}>O(n²) - Sezgisel</span>
-                                                </div>
-                                                <div>
-                                                    <span style={{ color: '#fbbf24' }}>📍 Mesafe Kaynağı:</span>
-                                                    <span style={{ marginLeft: '0.5rem' }}>OSRM (Gerçek Yol)</span>
-                                                </div>
-                                                <div>
-                                                    <span style={{ color: '#fbbf24' }}>🎯 Hedef:</span>
-                                                    <span style={{ marginLeft: '0.5rem' }}>Minimum toplam maliyet</span>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div style={{ marginTop: '1rem', padding: '0.75rem', background: 'rgba(34, 197, 94, 0.2)', borderRadius: '0.5rem', borderLeft: '4px solid #22c55e' }}>
-                                            <span style={{ fontWeight: '600' }}>✓ Brute-force kullanılmadı</span>
-                                            <span style={{ marginLeft: '1rem', opacity: 0.9 }}>- Sezgisel yaklaşım ile hızlı ve etkili sonuç</span>
-                                        </div>
-                                    </div>
                                 </div>
                             )}
                         </>

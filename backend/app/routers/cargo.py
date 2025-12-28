@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import List, Optional
 from datetime import date
 
@@ -24,7 +24,7 @@ def get_cargo_orders(
     - Regular users see only their own orders
     - Admins see all orders
     """
-    query = db.query(CargoOrder)
+    query = db.query(CargoOrder).options(joinedload(CargoOrder.user))
     
     # Filter by user role
     if current_user.role != "admin":

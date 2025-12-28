@@ -25,6 +25,7 @@ const UserDashboard = () => {
     const [cargoList, setCargoList] = useState([
         { station_id: '', weight_kg: '', cargo_count: 1, notes: '' }
     ]);
+    const [viewCargoId, setViewCargoId] = useState(null);
 
     useEffect(() => {
         loadData();
@@ -342,15 +343,8 @@ const UserDashboard = () => {
                                     <select
                                         className="input"
                                         style={{ maxWidth: '400px' }}
-                                        onChange={(e) => {
-                                            const selectedCargo = myRoute.cargo_orders.find(c => c.cargo_id === parseInt(e.target.value));
-                                            if (selectedCargo) {
-                                                setMyRoute({
-                                                    ...myRoute,
-                                                    cargo_orders: [selectedCargo]
-                                                });
-                                            }
-                                        }}
+                                        value={viewCargoId || ''}
+                                        onChange={(e) => setViewCargoId(parseInt(e.target.value))}
                                     >
                                         {myRoute.cargo_orders.map(cargo => (
                                             <option key={cargo.cargo_id} value={cargo.cargo_id}>
@@ -365,7 +359,7 @@ const UserDashboard = () => {
                             )}
 
                             <div style={{ background: '#f0f9ff', padding: '1rem', borderRadius: '0.5rem', marginBottom: '1.5rem', border: '1px solid #3b82f6' }}>
-                                <strong style={{ fontSize: '1.1rem' }}>🚚 {myRoute.cargo_orders[0]?.vehicle_name}</strong>
+                                <strong style={{ fontSize: '1.1rem' }}>🚚 {(myRoute.cargo_orders.find(c => c.cargo_id === viewCargoId) || myRoute.cargo_orders[0])?.vehicle_name}</strong>
                                 <p style={{ fontSize: '0.875rem', color: '#666', marginTop: '0.5rem' }}>
                                     Kargonuz bu araçla taşınacak. Aşağıda rotayı ve detayları görebilirsiniz.
                                 </p>
@@ -479,30 +473,31 @@ const UserDashboard = () => {
                                             </Marker>
                                         );
                                     })}
-
-
-                                    {myRoute.cargo_orders[0]?.route_coordinates && myRoute.cargo_orders[0].route_coordinates.length > 0 && (
-                                        <Polyline
-                                            positions={myRoute.cargo_orders[0].route_coordinates.map(([lon, lat]) => [lat, lon])}
-                                            color="#3b82f6"
-                                            weight={5}
-                                            opacity={0.8}
-                                        >
-                                            <Popup>
-                                                <div style={{ minWidth: '200px' }}>
-                                                    <strong style={{ fontSize: '1.1rem' }}>
-                                                        🚚 {myRoute.cargo_orders[0].vehicle_name}
-                                                    </strong><br />
-                                                    <hr style={{ margin: '0.5rem 0' }} />
-                                                    <div style={{ fontSize: '0.875rem' }}>
-                                                        <strong>📏 Mesafe:</strong> {myRoute.cargo_orders[0].total_distance_km.toFixed(2)} km<br />
-                                                        <strong>📦 Kargo:</strong> {myRoute.cargo_orders.length} adet<br />
-                                                        <strong>🗺️ Rota:</strong> Gerçek yol (OSRM)
+                                    {/* Route line */}
+                                    {(() => {
+                                        const displayedCargo = myRoute.cargo_orders.find(c => c.cargo_id === viewCargoId) || myRoute.cargo_orders[0];
+                                        return displayedCargo?.route_coordinates && displayedCargo.route_coordinates.length > 0 && (
+                                            <Polyline
+                                                positions={displayedCargo.route_coordinates.map(([lon, lat]) => [lat, lon])}
+                                                color="#2563eb"
+                                                weight={5}
+                                                opacity={0.8}
+                                            >
+                                                <Popup>
+                                                    <div style={{ minWidth: '200px' }}>
+                                                        <strong style={{ fontSize: '1.1rem' }}>
+                                                            🚚 {displayedCargo.vehicle_name}
+                                                        </strong><br />
+                                                        <hr style={{ margin: '0.5rem 0' }} />
+                                                        <div style={{ fontSize: '0.875rem' }}>
+                                                            <strong>📏 Mesafe:</strong> {displayedCargo.total_distance_km.toFixed(2)} km<br />
+                                                            <strong>🗺️ Rota:</strong> Gerçek yol (OSRM)
+                                                        </div>
                                                     </div>
-                                                </div>
-                                            </Popup>
-                                        </Polyline>
-                                    )}
+                                                </Popup>
+                                            </Polyline>
+                                        );
+                                    })()}
                                 </MapContainer>
                             </div>
 
@@ -518,9 +513,9 @@ const UserDashboard = () => {
                             </div>
                         </>
                     )}
-                </div>
+                </div >
             )}
-        </div>
+        </div >
     );
 };
 

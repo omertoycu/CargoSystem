@@ -122,9 +122,14 @@ const RouteMap = ({ planId }) => {
                 {/* Route lines with OSRM geometry */}
                 {routes.map((route, index) => {
                     // Use OSRM geometry if available, otherwise fallback to simple line
-                    const positions = route.geometry && route.geometry.length > 0
+                    const rawPositions = route.geometry && route.geometry.length > 0
                         ? route.geometry.map(([lon, lat]) => [lat, lon]) // OSRM returns [lon, lat], Leaflet needs [lat, lon]
                         : route.stations.map(s => [parseFloat(s.latitude), parseFloat(s.longitude)]);
+
+                    // Add small offset to overlapping routes (based on index) to make them visible
+                    // 0.00015 degrees is approx 15-20 meters
+                    const offset = index * 0.00015;
+                    const positions = rawPositions.map(([lat, lon]) => [lat + offset, lon + offset]);
 
                     return (
                         <Polyline

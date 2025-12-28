@@ -121,6 +121,7 @@ class CargoOrderResponse(CargoOrderBase):
     status: CargoStatus
     created_at: datetime
     station: Optional[StationResponse] = None
+    user: Optional[UserBase] = None
     
     class Config:
         from_attributes = True
